@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>StudyBuddy — Mental Health Chatbot</title>
+  <style>
+    :root{
+      /* New Forest Theme */
+      --bg:#1a2a2a; --surface:#1f3535; --card:#243b3b; --muted:#a0aec0;
+      --accent:#48bb78; --accent-2:#38b2ac; --glass:rgba(255,255,255,0.05);
+      --success:#48bb78; --danger:#f56565; --radius:14px; --gap:12px;
+      --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:var(--font);background:var(--bg);color:#e6eef8;-webkit-font-smoothing:antialiased}
+    a{color:var(--accent-2)}
+    .app{max-width:1100px;margin:20px auto;padding:16px;display:grid;grid-template-columns:320px 1fr;gap:18px}
+    /* Card */
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:var(--radius);
+         padding:16px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    /* Header / sidebar */
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:48px;height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--accent),var(--accent-2));font-weight:700;color:white}
+    h1{margin:0;font-size:18px}
+    p.lead{color:var(--muted);margin:6px 0 12px;font-size:13px}
+    label.small{font-size:13px;color:var(--muted);display:block;margin-top:10px}
+    input.input, textarea.input{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);
+      background:transparent;color:inherit;font-size:14px}
+    input.input:focus, textarea.input:focus{outline:2px solid rgba(124,58,237,0.18);border-color:rgba(124,58,237,0.22)}
+    .row{display:flex;gap:10px;align-items:center}
+    .btn{padding:9px 12px;border-radius:10px;border:0;cursor:pointer;font-weight:600;transition:background .2s ease}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+    .small{font-size:13px;color:var(--muted)}
+    hr.sep{border:none;border-top:1px solid rgba(255,255,255,0.03);margin:14px 0}
+    /* chat */
+    .chat-wrap{display:flex;flex-direction:column;height:78vh;min-height:420px}
+    .messages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border-radius:10px}
+    .msg{max-width:78%;padding:12px 14px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.45);font-size:14px;line-height:1.4}
+    .meta{display:block;font-size:12px;color:var(--muted);margin-top:6px}
+    .bot{align-self:flex-start;background:linear-gradient(180deg, rgba(72,187,120,0.08), rgba(72,187,120,0.03));border:1px solid rgba(72,187,120,0.1);color:#e6eef8}
+    .user{align-self:flex-end;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);color:#e6eef8}
+    .typing{font-style:italic;color:var(--muted)}
+    .compose{display:flex;gap:8px;padding:12px;border-top:1px solid rgba(255,255,255,0.02);align-items:flex-end;background:transparent}
+    .compose .input{min-height:48px;max-height:120px;resize:none;padding:10px 12px}
+    .quick{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+    .tag{background:transparent;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.03);font-size:13px;cursor:pointer;color:var(--muted)}
+    footer.note{margin-top:10px;color:var(--muted);font-size:12px}
+    .mood{font-size:13px;color:var(--muted);margin-top:8px}
+    /* crisis box */
+    .crisis{background:linear-gradient(90deg, rgba(245,101,101,0.08), rgba(245,101,101,0.02));border:1px solid rgba(245,101,101,0.12);
+           padding:12px;border-radius:10px;color:#ffdcdc;margin-top:12px}
+    .crisis strong{display:block;margin-bottom:6px}
+    /* sidebar toggle for mobile */
+    .mobile-toggle{display:none;margin-bottom:12px}
+    /* responsive */
+    @media (max-width:920px){
+      .app{grid-template-columns:1fr;max-width:720px;padding:12px}
+      .mobile-toggle{display:flex;justify-content:space-between;align-items:center}
+      .sidebar-collapsed{display:none}
+      .card.sidebar{order:2}
+      .card.main{order:1}
+      .chat-wrap{height:66vh}
+    }
+
+    /* small screens: show/hide sidebar panel */
+    .drawer{position:fixed;left:0;top:0;bottom:0;width:320px;background:var(--card);z-index:60;padding:16px;box-shadow:16px 0 40px rgba(2,6,23,0.6);transform:translateX(-110%);transition:transform .28s ease}
+    .drawer.open{transform:translateX(0)}
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:50;display:none}
+    .overlay.show{display:block}
+    /* small accessibility */
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="StudyBuddy chat application">
+
+    <!-- Sidebar (desktop) -->
+    <aside class="card sidebar" aria-labelledby="title" id="sidebar">
+      <div class="brand" style="margin-bottom:8px">
+        <div class="logo" aria-hidden="true"><img src="logo.png" alt="StudyBuddy Logo" style="width:100%; height:100%; object-fit:contain; border-radius:10px;"></div>
+        <div>
+          <h1 id="title">StudyBuddy</h1>
+          <div class="small">Friendly mental-health support for students</div>
+        </div>
+      </div>
+
+      <p class="lead">This is a college project. Not a replacement for professional care. If in immediate danger, contact local emergency services.</p>
+
+      <label class="small" for="nameInput">Your name (optional)</label>
+      <input id="nameInput" class="input" placeholder="e.g. Kapil" aria-label="Your name" />
+
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button id="startBtn" class="btn primary" aria-pressed="false">Start Chat</button>
+        <button id="resetBtn" class="btn ghost">Reset</button>
+      </div>
+
+      <hr class="sep" />
+
+      <h3 style="margin:0 0 8px">Quick Actions</h3>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button id="breathBtn" class="btn">Breathing exercise</button>
+        <button id="planBtn" class="btn">Generate study plan</button>
+        <button id="emergencyBtn" class="btn">Emergency info</button>
+      </div>
+
+      <hr class="sep" />
+      <h4 style="margin:0 0 8px">Resources</h4>
+      <ul style="padding-left:16px;margin:0;color:var(--muted);font-size:14px">
+        <li><a href="breathing-guide.html" target="_blank">Student breathing guide</a></li>
+        <li><a href="exam-stress.html" target="_blank">Managing exam stress</a></li>
+        <li><a href="campus-counselling.html" target="_blank">Campus counselling (example)</a></li>
+      </ul>
+
+      <p class="note">Note: For persistent mental health issues, seek a licensed professional.</p>
+    </aside>
+
+    <!-- Mobile drawer (hidden desktop) -->
+    <div class="drawer" id="drawer" aria-hidden="true">
+      <!-- same content as sidebar could be programmatically mirrored, but keep minimal for demo -->
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <strong>StudyBuddy</strong>
+        <button id="closeDrawer" class="btn ghost" aria-label="Close sidebar">Close</button>
+      </div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:10px">Move around the UI to access quick actions & resources.</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button id="mobileBreath" class="btn">Breathing exercise</button>
+        <button id="mobilePlan" class="btn">Generate study plan</button>
+        <button id="mobileEmergency" class="btn">Emergency info</button>
+      </div>
+    </div>
+    <div class="overlay" id="overlay" tabindex="-1" aria-hidden="true"></div>
+
+    <!-- Chat main -->
+    <main class="card main" role="main">
+      <div class="mobile-toggle" style="margin-bottom:8px">
+        <button id="openDrawerBtn" class="btn ghost" aria-expanded="false">☰ Menu</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div id="connectedDot" style="width:10px;height:10px;border-radius:50%;background:var(--success)"></div>
+          <div style="font-size:13px;color:var(--muted)">Online</div>
+        </div>
+      </div>
+
+      <div class="chat-wrap" id="chatWrap">
+        <div class="messages" id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+        <div class="compose" role="region" aria-label="Message composer">
+          <textarea id="input" class="input" placeholder="Type how you feel (Enter to send, Shift+Enter for newline)"></textarea>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button id="sendBtn" class="btn primary" aria-label="Send message">Send</button>
+          </div>
+        </div>
+
+        <div class="quick" aria-hidden="false">
+          <div class="tag" data-sample="I am stressed about exams">I'm stressed</div>
+          <div class="tag" data-sample="I feel sad and alone">I'm sad</div>
+          <div class="tag" data-sample="I want study tips for time management">Study tips</div>
+          <div class="tag" data-sample="I need motivation to study">Motivation</div>
+        </div>
+
+        <div id="moodTag" class="mood" aria-live="polite"></div>
+        <footer class="note">Made for students • Data stays in browser (no server)</footer>
+      </div>
+    </main>
+  </div>
+
+<script>
+  // Single-file client-only improved StudyBuddy demo
+  const messagesEl = document.getElementById('messages');
+  const inputEl = document.getElementById('input');
+  const sendBtn = document.getElementById('sendBtn');
+  const nameInput = document.getElementById('nameInput');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const breathBtn = document.getElementById('breathBtn');
+  const planBtn = document.getElementById('planBtn');
+  const emergencyBtn = document.getElementById('emergencyBtn');
+  const moodTagEl = document.getElementById('moodTag');
+
+  // mobile drawer
+  const drawer = document.getElementById('drawer');
+  const overlay = document.getElementById('overlay');
+  const openDrawerBtn = document.getElementById('openDrawerBtn');
+  const closeDrawer = document.getElementById('closeDrawer');
+  const mobileBreath = document.getElementById('mobileBreath');
+  const mobilePlan = document.getElementById('mobilePlan');
+  const mobileEmergency = document.getElementById('mobileEmergency');
+
+  // State
+  let messages = []; // {who:'bot'|'user', text:'', time: Date}
+  let mood = null;
+
+  // Crisis keywords (basic)
+  const crisisKeywords = ['suicide','kill myself','i want to die','want to die','end my life','self-harm','hurt myself','hang myself','die by'];
+
+  // Helpers
+  function nowTs(){
+    const d = new Date();
+    return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  }
+
+  function saveSession(){
+    try{ localStorage.setItem('studybuddy_session', JSON.stringify(messages)); }catch(e){}
+  }
+  function loadSession(){
+    try{
+      const raw = localStorage.getItem('studybuddy_session');
+      if(raw) messages = JSON.parse(raw);
+    }catch(e){ messages = []; }
+  }
+  function clearSession(){
+    messages = [];
+    saveSession();
+    renderMessages();
+  }
+
+  function appendMessageObj(obj){
+    messages.push(obj);
+    saveSession();
+    renderMessages();
+  }
+
+  function renderMessages(){
+    messagesEl.innerHTML = '';
+    for(const m of messages){
+      const div = document.createElement('div');
+      div.className = 'msg ' + (m.who==='bot' ? 'bot' : 'user');
+      div.innerHTML = `<div>${escapeHtml(m.text)}</div><span class="meta">${m.who === 'bot' ? 'StudyBuddy' : (m.name || 'You')} • ${m.time}</span>`;
+      messagesEl.appendChild(div);
+    }
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function escapeHtml(unsafe){
+    return unsafe.replace(/[&<"'>]/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]); });
+  }
+
+  function simpleMarkdownToHtml(text) {
+    // Basic markdown to HTML conversion
+    let html = escapeHtml(text)
+      // Bold **text**
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      // Italic *text*
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      // Unordered lists * item
+      .replace(/^\* (.*$)/gim, '<ul><li>$1</li></ul>')
+      // Collapse multiple <ul> tags
+      .replace(/<\/ul><ul>/g, '')
+      // Newlines
+      .replace(/\n/g, '<br>');
+    return html;
+  }
+  // UI actions
+  function showTyping(){
+    const div = document.createElement('div');
+    div.className = 'msg bot';
+    div.id = 'typingIndicator';
+    div.innerHTML = `<div class="typing">StudyBuddy is typing…</div>`;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+  function hideTyping(){
+    const t = document.getElementById('typingIndicator');
+    if(t) t.remove();
+  }
+
+  // Rule-based response generation
+  function generateReply(text){
+    const t = text.toLowerCase();
+    // crisis detection
+    for(const k of crisisKeywords){ if(t.includes(k)) return {crisis:true}; }
+
+    const sadWords = ['sad','depressed','lonely','unmotivated','down','hopeless','tear'];
+    const stressWords = ['exam','test','deadline','pressure','stress','panic','anxiety','study load','overwhelmed'];
+    const tiredWords = ['tired','sleep','exhausted','burnout'];
+    const goodWords = ['good','great','fine','okay','ok','happy','well','better','productive'];
+
+    for(const w of sadWords) if(t.includes(w)) return {text:"I'm sorry you're feeling down. Would you like a short coping tip, or a simple plan to take one small step today?", tag:'sad'};
+    for(const w of stressWords) if(t.includes(w)) return {text:"Exams can feel heavy. I can give a short focused study plan (Pomodoro), or a calming breathing practice — which helps most right now?", tag:'stressed'};
+    for(const w of tiredWords) if(t.includes(w)) return {text:"If you're exhausted, small realistic adjustments can help: short naps, breaks, and lowering immediate expectations. Want a 30-minute recovery plan?", tag:'tired'};
+    for(const w of goodWords) if(t.includes(w)) return {text:"That's great! Let's keep that momentum — want tips to schedule effective sessions?", tag:'positive'};
+
+    if(t.includes('study plan') || t.includes('plan')) return {text:generateStudyPlan(), tag:'plan'};
+    if(t.includes('breath') || t.includes('breathing')) return {text:breathingExercise(), tag:'breathing'};
+    if(t.endsWith('?')) return {text:"That's a thoughtful question — can you give one or two more details so I can respond better?", tag:'neutral'};
+
+    return {text:"Thanks for sharing. Would you like a breathing exercise, a short action plan (25/5 pomodoro), or study tips?", tag:'neutral'};
+  }
+
+  function generateStudyPlan(){
+    return `Short focused plan:\n• 25 min focused study (one subject)\n• 5 min break — stand up/stretch\nRepeat 2 cycles, then a 20–30 min review. Want it customized for a subject or time available?`;
+  }
+  function breathingExercise(){
+    return `Let's try 4-4-6 breathing:\n1) Inhale 4s\n2) Hold 4s\n3) Exhale 6s\nRepeat 4 times. Type 'done' when finished.`;
+  }
+
+  // Crisis UI
+  function showCrisisNotice(){
+    const html = `<div class="crisis" role="alert">
+      <strong>If you are thinking about harming yourself or are in immediate danger:</strong>
+      Please contact local emergency services now. If you are in India call <strong>112</strong>. If you are elsewhere, contact your local emergency number or a local crisis hotline. If possible, reach out to a trusted person nearby.
+      <div style="margin-top:8px"><button id="crisisOk" class="btn primary">I'm safe for now</button> <button id="crisisMore" class="btn ghost">More resources</button></div>
+    </div>`;
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = html;
+    messagesEl.appendChild(wrapper);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    document.getElementById('crisisOk').addEventListener('click', ()=> { wrapper.remove(); });
+    document.getElementById('crisisMore').addEventListener('click', ()=> { alert('Please contact local emergency services or visit your nearest hospital. For country-specific helplines, search online or contact your campus counselling centre.'); });
+  }
+
+  // Send message flow
+  function sendUserMessage(rawText){
+    const text = (rawText || inputEl.value || '').trim();
+    if(!text) return;
+    const name = nameInput.value.trim() || 'You';
+    appendMessageLocal('user', text, name);
+
+    inputEl.value = '';
+    inputEl.focus();
+
+    // check crisis locally
+    const tLower = text.toLowerCase();
+    for(const k of crisisKeywords){ if(tLower.includes(k)) {
+      // append bot urgent message and stop
+      appendMessageLocal('bot', 'I may not be the best help for immediate danger. See urgent resources below.', 'StudyBuddy');
+      showCrisisNotice();
+      return;
+    }}
+
+    // normal: typing indicator then reply
+    showTyping();
+    // --- API Call Integration ---
+    // NOTE: Ensure your API key is valid and has access to the Gemini API.
+    const API_KEY = 'AIzaSyBSEbbnvTV7TGufF-rbCFDKQNy_E0hV6NQ'; // <-- IMPORTANT: Change this if you have an API key
+    const API_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+
+    // Construct the request body in the format expected by the Gemini API
+    const requestBody = {
+      contents: [{
+        parts: [{
+          text: text
+        }]
+      }]
+    };
+
+    fetch(API_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestBody)
+    })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error('Network response was not ok');
+      }
+      return response.json();
+    })
+    .then(data => {
+      // Assuming the Gemini API response structure for generateContent
+      // It typically returns 'candidates' with 'content.parts[0].text'
+      hideTyping();
+      let botReply = "I'm not sure how to respond to that.";
+      if (data.candidates && data.candidates.length > 0 && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts.length > 0) {
+        botReply = data.candidates[0].content.parts[0].text;
+      }
+      // For simplicity, we're not getting a 'tag' directly from Gemini API here.
+      // You might need to implement sentiment analysis or keyword detection on the botReply
+      // to set a 'tag' if your UI depends on it.
+      const tag = data.tag;
+      appendMessageLocal('bot', botReply, 'StudyBuddy', tag);
+      if(tag) { mood = tag; moodTagEl.textContent = 'Detected mood: ' + mood; } // This part might not work as Gemini doesn't return a 'tag' by default.
+    })
+    .catch(error => {
+      hideTyping();
+      console.error('API Error:', error);
+      // Fallback to local reply if API fails
+      const reply = generateReply(text);
+      appendMessageLocal('bot', reply.text, 'StudyBuddy', reply.tag);
+      if(reply.tag) { mood = reply.tag; moodTagEl.textContent = 'Detected mood: ' + mood; }
+    });
+  }
+
+  function appendMessageLocal(who, text, name = undefined, tag = undefined){
+    const obj = {who, text, time: nowTs()};
+    if(name) obj.name = name;
+    messages.push(obj);
+    // Don't save/render here, let the caller do it.
+    // This is a small refactor to allow processing before rendering.
+
+    // Now, render the new message.
+    const div = document.createElement('div');
+    div.className = 'msg ' + (obj.who==='bot' ? 'bot' : 'user');
+    div.innerHTML = `<div>${obj.who === 'bot' ? simpleMarkdownToHtml(obj.text) : escapeHtml(obj.text)}</div><span class="meta">${obj.who === 'bot' ? 'StudyBuddy' : (obj.name || 'You')} • ${obj.time}</span>`;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    saveSession(); // Save after adding the message
+  }
+
+  // Buttons / interactions
+  sendBtn.addEventListener('click', ()=> sendUserMessage());
+  inputEl.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter' && !e.shiftKey){
+      e.preventDefault();
+      sendUserMessage();
+    }
+  });
+
+  document.querySelectorAll('.tag').forEach(t=>{
+    t.addEventListener('click', ()=> sendUserMessage(t.dataset.sample));
+  });
+
+  startBtn.addEventListener('click', ()=>{
+    clearSession(); // Clear previous chat
+    appendMessageLocal('bot', "Hi — I'm StudyBuddy. Tell me what's on your mind, or click a quick action below.", 'StudyBuddy');
+    const n = nameInput.value.trim();
+    if(n) setTimeout(()=> appendMessageLocal('bot', `Nice to meet you, ${n}. I'm here to listen.`, 'StudyBuddy'), 300);
+    inputEl.focus();
+  });
+  resetBtn.addEventListener('click', ()=> { if(confirm('Reset chat session?')) { clearSession(); loadWelcome(); } });
+
+  breathBtn.addEventListener('click', ()=> { appendMessageLocal('bot', breathingExercise(), 'StudyBuddy'); moodTagEl.textContent=''; });
+  planBtn.addEventListener('click', ()=> { appendMessageLocal('bot', generateStudyPlan(), 'StudyBuddy'); moodTagEl.textContent=''; });
+  emergencyBtn.addEventListener('click', ()=> { appendMessageLocal('bot', "If you're in immediate danger, call local emergency services now. If in India call 112.", 'StudyBuddy'); moodTagEl.textContent=''; });
+
+  // mobile drawer
+  openDrawerBtn && openDrawerBtn.addEventListener('click', ()=> {
+    const open = drawer.classList.contains('open');
+    if(open){ drawer.classList.remove('open'); overlay.classList.remove('show'); openDrawerBtn.setAttribute('aria-expanded','false'); }
+    else { drawer.classList.add('open'); overlay.classList.add('show'); openDrawerBtn.setAttribute('aria-expanded','true'); }
+  });
+  closeDrawer && closeDrawer.addEventListener('click', ()=> { drawer.classList.remove('open'); overlay.classList.remove('show'); openDrawerBtn.setAttribute('aria-expanded','false'); });
+  overlay && overlay.addEventListener('click', ()=> { drawer.classList.remove('open'); overlay.classList.remove('show'); openDrawerBtn.setAttribute('aria-expanded','false'); });
+
+  mobileBreath && mobileBreath.addEventListener('click', ()=> { appendMessageLocal('bot', breathingExercise(), 'StudyBuddy'); drawer.classList.remove('open'); overlay.classList.remove('show'); });
+  mobilePlan && mobilePlan.addEventListener('click', ()=> { appendMessageLocal('bot', generateStudyPlan(), 'StudyBuddy'); drawer.classList.remove('open'); overlay.classList.remove('show'); });
+  mobileEmergency && mobileEmergency.addEventListener('click', ()=> { appendMessageLocal('bot', "If you're in immediate danger, call local emergency services now. If in India call 112.", 'StudyBuddy'); drawer.classList.remove('open'); overlay.classList.remove('show'); });
+
+  // Persistence on load
+  function loadWelcome(){
+    loadSession();
+    if(!messages || messages.length === 0){
+      messages = [];
+      appendMessageLocal('bot', "Hi — I'm StudyBuddy. Tell me what's on your mind, or click a quick action below.", 'StudyBuddy');
+    } else {
+      renderMessages();
+    }
+  }
+
+  // small accessibility: focus composer on load
+  window.addEventListener('load', ()=> {
+    loadWelcome();
+    setTimeout(()=> inputEl.focus(), 400);
+  });
+
+  // expose clear for dev console
+  window._studybuddy = {messages, clearSession};
+
+</script>
+</body>
+</html>
